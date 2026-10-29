@@ -2145,13 +2145,14 @@ class PostProcessorWorker:
 
             created_post_subfolder_path = None
             final_post_subfolder_name = None
+            
             if should_create_post_subfolder:
                 modified_base_name = post_title
                 if self.remove_from_filename_words_list:
                     for word_to_remove in self.remove_from_filename_words_list:
                         if not word_to_remove: continue
                         pattern = re.compile(re.escape(word_to_remove), re.IGNORECASE)
-                        modified_base_name = pattern.sub("", modified_base_name)
+                        modified_base_name = pattern.sub(" ", modified_base_name)
                 cleaned_post_title_for_sub = clean_folder_name(modified_base_name)
                 max_folder_len = 500 
                 if len(cleaned_post_title_for_sub) > max_folder_len:
