@@ -2152,7 +2152,7 @@ class PostProcessorWorker:
                     for word_to_remove in self.remove_from_filename_words_list:
                         if not word_to_remove: continue
                         pattern = re.compile(re.escape(word_to_remove), re.IGNORECASE)
-                        modified_base_name = pattern.sub(" ", modified_base_name)
+                        modified_base_name = pattern.sub("", modified_base_name)
                 cleaned_post_title_for_sub = clean_folder_name(modified_base_name)
                 max_folder_len = 500 
                 if len(cleaned_post_title_for_sub) > max_folder_len:
@@ -2334,11 +2334,11 @@ class PostProcessorWorker:
                     self.logger(f"   ⚠️ Skipping main file for post {post_id}: Missing name (Path: {file_path})")
 
             for idx, att_info in enumerate(post_attachments):
-                if isinstance(att_info, dict) and att_info.get('path'):
-                    att_path = att_info['path'].lstrip('/')
+                if isinstance(att_info, dict) and (att_info.get('path') or att_info.get('temp_url')):
+                    att_path = (att_info.get('path') or '').lstrip('/')
                     original_api_att_name = att_info.get('name') or os.path.basename(att_path)
                     if original_api_att_name:
-                        final_url = att_info.get('url')
+                        final_url = att_info.get('url') or att_info.get('temp_url')
                         if not final_url or not final_url.startswith('http'):
                             final_url = f"https://{api_file_domain}/{att_path}" if att_path.startswith('/') else f"https://{api_file_domain}/data/{att_path}"
                             final_url += f"?f={urllib.parse.quote(original_api_att_name)}"

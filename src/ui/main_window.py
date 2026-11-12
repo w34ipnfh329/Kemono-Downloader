@@ -485,6 +485,7 @@ class DownloaderApp (QWidget ):
             if base_dir.replace('\\', '/').rstrip('/').endswith(safe_name):
                 return base_dir
             return os.path.join(base_dir, safe_name)
+        
         if self.favorite_download_queue:
             count = 0
             base_settings = self._get_current_ui_settings_as_dict()
@@ -532,17 +533,11 @@ class DownloaderApp (QWidget ):
             cached_name = self.creator_name_cache.get(cache_key)
             
             if cached_name:
-                
                 name_hint = cached_name
                 settings['output_dir'] = get_creator_specific_path(settings['output_dir'], cached_name)
             else:
-                if post_id:
-                    folder_name = str(post_id)
-                else:
-                    folder_name = str(user_id)
-                
-                name_hint = folder_name
-                settings['output_dir'] = get_creator_specific_path(settings['output_dir'], folder_name)
+                name_hint = settings['output_dir'].split('/')[-1]
+                settings['output_dir'] = get_creator_specific_path(settings['output_dir'], '')
 
         if self._save_single_job_file(settings, name_hint=name_hint):
             self.log_signal.emit(f"✅ Job added to queue: {url}")
