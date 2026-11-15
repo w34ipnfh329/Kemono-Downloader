@@ -845,30 +845,82 @@ class PostProcessorWorker:
         max_retries = 3
         if not self.keep_in_post_duplicates:
             final_save_path_check = os.path.join(target_folder_path, filename_to_save_in_main_path)
-            if os.path.exists(final_save_path_check):
-                try:
-                    parsed_url = urlparse(file_url)
-                    url_stem = os.path.basename(parsed_url.path).split('.')[0]
-                    # Fix: Kemono CDN uses 64-char SHA-256 hex as filename stem.
-                    # Compare url_stem to disk SHA-256. For non-hex stems,
-                    # trust filename uniqueness and skip immediately.
-                    if len(url_stem) == 64 and all(c in '0123456789abcdef' for c in url_stem.lower()):
-                        self.logger(f"   ⚠️ File '{filename_to_save_in_main_path}' exists. Verifying SHA-256 hash...")
-                        hash_from_disk = hashlib.sha256()
-                        with open(final_save_path_check, 'rb') as f:
-                            for chunk in iter(lambda: f.read(8192), b""):
-                                hash_from_disk.update(chunk)
-                        if url_stem.lower() == hash_from_disk.hexdigest():
-                            self.logger(f"   -> Skip (Hash Match): The existing file is a perfect match.")
-                            return 0, 1, filename_to_save_in_main_path, was_original_name_kept_flag, FILE_DOWNLOAD_STATUS_SKIPPED, None
+            
+            files = [final_save_path_check]
+            
+            if not os.path.exists(final_save_path_check):
+                for entry in os.scandir(target_folder_path):
+                    if not entry.is_file():
+                        continue
+
+                    candidate_ext = os.path.splitext(entry.name)[1].lower()
+                    wanted_ext = os.path.splitext(filename_to_save_in_main_path)[1].lower()
+                    
+                    if candidate_ext != wanted_ext:
+                        continue
+                    
+                    files.append(entry.path)
+                    continue
+            
+            for file in files:
+                if os.path.exists(file):
+                    try:
+                        parsed_url = urlparse(file_url)
+                        url_stem = os.path.basename(parsed_url.path).split('.')[0]
+                        # Fix: Kemono CDN uses 64-char SHA-256 hex as filename stem.
+                        # Compare url_stem to disk SHA-256. For non-hex stems,
+                        # trust filename uniqueness and skip immediately.
+                        if len(url_stem) == 64 and all(c in '0123456789abcdef' for c in url_stem.lower()):
+                            self.logger(f"   ⚠️ File '{filename_to_save_in_main_path}' exists. Verifying SHA-256 hash...")
+                            hash_from_disk = hashlib.sha256()
+                            with open(final_save_path_check, 'rb') as f:
+                                for chunk in iter(lambda: f.read(8192), b""):
+                                    hash_from_disk.update(chunk)
+                            if url_stem.lower() == hash_from_disk.hexdigest():
+                                self.logger(f"   -> Skip (Hash Match): The existing file is a perfect match.")
+                                
+                                if getattr(self, 'platform_db', None):
+                                    try:
+                                        creator_name = None
+                                        if (
+                                            isinstance(self.creator_name_cache, dict)
+                                            and getattr(self, 'service', None)
+                                            and getattr(self, 'user_id', None)
+                                        ):
+                                            creator_name = self.creator_name_cache.get(
+                                                (str(self.service).lower(), str(self.user_id))
+                                            )
+
+                                        if not creator_name:
+                                            creator_name = (
+                                                self.post.get('user')
+                                                or os.path.basename(os.path.dirname(file))
+                                            )
+
+                                        self.platform_db.record_download(
+                                            creator_name=creator_name,
+                                            file_hash=url_stem,
+                                            phash=None,
+                                            post_id=str(original_post_id_for_log),
+                                            original_filename=api_original_filename,
+                                            saved_filename=os.path.basename(file),
+                                            creator_id=str(self.user_id),
+                                            service=getattr(self, 'service', None),
+                                            saved_path=os.path.abspath(file)
+                                        )
+                                        
+                                        self.logger(f"   🗃️ Recorded existing file in database: '{file}'")
+                                    except Exception as e:
+                                        self.logger(f"   ⚠️ Could not record existing file in database: {e}")
+                                return 0, 1, filename_to_save_in_main_path, was_original_name_kept_flag, FILE_DOWNLOAD_STATUS_SKIPPED, None
+                            else:
+                                self.logger(f"   -> Hash Mismatch. Existing file differs. Downloading with a suffix.")
                         else:
-                            self.logger(f"   -> Hash Mismatch. Existing file differs. Downloading with a suffix.")
-                    else:
-                        # Non-hash filename: filename uniqueness is the dedup key, skip.
-                        self.logger(f"   -> Skip (Exists): '{filename_to_save_in_main_path}' already downloaded.")
-                        return 0, 1, filename_to_save_in_main_path, was_original_name_kept_flag, FILE_DOWNLOAD_STATUS_SKIPPED, None
-                except Exception as e:
-                    self.logger(f"   ⚠️ Could not perform hash check for existing file: {e}. Re-downloading with a suffix to be safe.")
+                            # Non-hash filename: filename uniqueness is the dedup key, skip.
+                            self.logger(f"   -> Skip (Exists): '{filename_to_save_in_main_path}' already downloaded.")
+                            return 0, 1, filename_to_save_in_main_path, was_original_name_kept_flag, FILE_DOWNLOAD_STATUS_SKIPPED, None
+                    except Exception as e:
+                        self.logger(f"   ⚠️ Could not perform hash check for existing file: {e}. Re-downloading with a suffix to be safe.")
         
         # Pawchive.st exclusive: if the post's preview_state is "pending", the file
         # likely hasn't been imported yet — a single attempt is enough to surface that.
