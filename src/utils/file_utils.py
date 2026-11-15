@@ -101,7 +101,7 @@ def clean_filename(name):
     if not isinstance(name, str):
         name = str(name)
         
-    cleaned = re.sub(r'[<>:"/\\|?*]', '_', name)
+    cleaned = re.sub(r'[<>:"/\\|?*]', ' ', name)
     cleaned = cleaned.strip()
     
     if not cleaned:

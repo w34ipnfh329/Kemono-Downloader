@@ -583,7 +583,7 @@ class PostProcessorWorker:
                         self.logger(f"   -> Skip File (Keyword in Original Name '{skip_word}'): '{api_original_filename}'. Scope: {self.skip_words_scope}")
                         return 0, 1, api_original_filename, False, FILE_DOWNLOAD_STATUS_SKIPPED, None
 
-            cleaned_original_api_filename = clean_folder_name(api_original_filename)
+            cleaned_original_api_filename = clean_filename(api_original_filename)
             original_filename_cleaned_base, original_ext = os.path.splitext(cleaned_original_api_filename)
             if not original_ext.startswith('.'): original_ext = '.' + original_ext if original_ext else ''
 
@@ -2733,6 +2733,11 @@ class PostProcessorWorker:
                         dl_count, skip_count, actual_filename_saved, original_kept_flag, status, details_for_dialog_or_retry = future.result()
                         total_downloaded_this_post += dl_count
                         total_skipped_this_post += skip_count
+                        
+                        if details_for_dialog_or_retry:
+                            details_for_dialog_or_retry['post_subfolder'] = final_post_subfolder_name
+                            details_for_dialog_or_retry['post_url'] = post_page_url
+                        
                         if original_kept_flag and dl_count > 0 and actual_filename_saved:
                             kept_original_filenames_for_log.append(actual_filename_saved)
                         if status == FILE_DOWNLOAD_STATUS_FAILED_RETRYABLE_LATER and details_for_dialog_or_retry:
