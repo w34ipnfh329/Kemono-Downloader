@@ -36,7 +36,8 @@ try:
     from PIL import Image
 except ImportError:
     Image = None
-
+    
+from pathlib import Path
 from PySide6.QtCore import Qt, QThread, Signal, QObject, QTimer, QSettings, QStandardPaths, QUrl, QSize, QProcess, QMutex, QMutexLocker, QCoreApplication
 from ..services.drive_downloader import (
     download_mega_file as drive_download_mega_file,
@@ -7166,7 +7167,10 @@ class DownloaderApp (QWidget ):
                 return  
 
             if getattr(self, 'is_running_job_queue', False) and getattr(self, 'current_job_file', None):
-                self.log_signal.emit(f"✅ Job finished. Deleting job file: {os.path.basename(self.current_job_file)}")
+                completed_job_file = self.current_job_file
+                completed_job_filename = os.path.basename(completed_job_file)
+                
+                self.log_signal.emit(f"✅ Job finished. Moving job file to Completed Directory: {completed_job_filename}")
                 
                 if self.retryable_failed_files_info:
                     self.log_signal.emit(f"⚠️ Job had {len(self.retryable_failed_files_info)} incomplete files. Adding to cumulative error report.")
@@ -7182,10 +7186,13 @@ class DownloaderApp (QWidget ):
                 self.single_pdf_setting = False
 
                 try:
-                    if os.path.exists(self.current_job_file):
-                        os.remove(self.current_job_file)
+                    if completed_job_file and os.path.exists(completed_job_file):
+                        completed_job_dir = Path(self.jobs_dir) / "Completed"
+                        completed_job_dir.mkdir(exist_ok=True)
+                        
+                        Path(completed_job_file).rename(completed_job_dir / completed_job_filename)
                 except Exception as e:
-                    self.log_signal.emit(f"⚠️ Failed to delete finished job file: {e}")
+                    self.log_signal.emit(f"⚠️ Failed to move finished job file: {e}")
 
                 self.current_job_file = None
                 self.is_finishing = False 

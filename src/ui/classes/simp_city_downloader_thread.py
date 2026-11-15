@@ -555,7 +555,7 @@ class SimpCityDownloadThread(QThread):
                                 self.progress_signal.emit(f"   -> Page {page_counter} has no content. Reached end of thread.")
                                 end_of_thread = True
                             else:
-                                new_jobs = [job for job in jobs_on_page if job.get('url') not in self.processed_job_urls]
+                                new_jobs = [job for job in jobs_on_page if job.get('url') not in self.processed__urls]
                                 if not new_jobs and page_counter > self.start_page: 
                                     self.progress_signal.emit(f"   -> Page {page_counter} contains no new content. Reached end of thread.")
                                     end_of_thread = True
