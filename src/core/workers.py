@@ -22,6 +22,7 @@ from urllib .parse import urlparse
 import requests
 import cloudscraper 
 import shutil
+import subprocess
 try:
     import imagehash
     IMAGEHASH_AVAILABLE = True
@@ -873,7 +874,7 @@ class PostProcessorWorker:
                         if len(url_stem) == 64 and all(c in '0123456789abcdef' for c in url_stem.lower()):
                             self.logger(f"   ⚠️ File '{filename_to_save_in_main_path}' exists. Verifying SHA-256 hash...")
                             hash_from_disk = hashlib.sha256()
-                            with open(final_save_path_check, 'rb') as f:
+                            with open(file, 'rb') as f:
                                 for chunk in iter(lambda: f.read(8192), b""):
                                     hash_from_disk.update(chunk)
                             if url_stem.lower() == hash_from_disk.hexdigest():
@@ -2250,7 +2251,7 @@ class PostProcessorWorker:
                     if suffix_counter == 0:
                         name_candidate = original_cleaned_post_title_for_sub
                     else:
-                        name_candidate = f"{original_cleaned_post_title_for_sub}_{suffix_counter}"
+                        name_candidate = f"{original_cleaned_post_title_for_sub} #{suffix_counter}"
                     
                     potential_post_subfolder_path = os.path.join(base_path_for_post_subfolder, name_candidate)
                     id_file_path = os.path.join(potential_post_subfolder_path, f".postid_{post_id_for_folder}")
@@ -2872,6 +2873,12 @@ class PostProcessorWorker:
                     )
                     if comb_doc_path:
                         total_downloaded_this_post += 1
+                
+                if total_downloaded_this_post > 0:
+                    subprocess.run(
+                        [exe_path, "--output", download_directory, post_url],
+                        check=True,
+                    )
                 self.logger(f"   Post {post_id} Summary: Downloaded={total_downloaded_this_post}, Skipped Files={total_skipped_this_post}")
 
             if created_post_subfolder_path:
