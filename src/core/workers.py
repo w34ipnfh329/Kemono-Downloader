@@ -80,6 +80,24 @@ from ..ui.dialogs.SinglePDF import create_individual_pdf
 
 GLOBAL_FILE_LOCK = threading.Lock()
 
+def write_metadata(path, url):
+    
+    if os.path.exists(os.path.join(path, "info.json")):
+        return
+    
+    cmd = [
+        "E:\\Misc\\Toolbox\\External\\Gallery-DL\\gallery-dl.exe",
+        "-q",
+        "--config-ignore",
+        "--write-info-json",
+        "--no-download",
+        "-D",
+        path,
+        url
+    ]
+    
+    subprocess.run(cmd, capture_output=False, text=False, check=False)
+
 def robust_clean_name(name):
     """A more robust function to remove illegal characters for filenames and folders."""
     if not name:
@@ -848,6 +866,9 @@ class PostProcessorWorker:
             final_save_path_check = os.path.join(target_folder_path, filename_to_save_in_main_path)
             
             files = [final_save_path_check]
+            
+            if os.path.exists(target_folder_path):
+                write_metadata(download_directory, post_url)
             
             if not os.path.exists(final_save_path_check):
                 for entry in os.scandir(target_folder_path):
@@ -2875,10 +2896,8 @@ class PostProcessorWorker:
                         total_downloaded_this_post += 1
                 
                 if total_downloaded_this_post > 0:
-                    subprocess.run(
-                        [exe_path, "--output", download_directory, post_url],
-                        check=True,
-                    )
+                    write_metadata(download_directory, post_url)
+                    
                 self.logger(f"   Post {post_id} Summary: Downloaded={total_downloaded_this_post}, Skipped Files={total_skipped_this_post}")
 
             if created_post_subfolder_path:
